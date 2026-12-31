@@ -1,0 +1,55 @@
+# Pre-registered before any option data was downloaded. Every setting the code uses lives here.
+paper:
+  cite: "Malz, A. M. (2014). A Simple and Reliable Way to Compute Option-Based Risk-Neutral Distributions. Federal Reserve Bank of New York Staff Reports no. 677."
+  url: "https://www.newyorkfed.org/medialibrary/media/research/staff_reports/sr677.pdf"
+  theory: "Breeden, D. T. and Litzenberger, R. H. (1978). Prices of State-Contingent Claims Implicit in Option Prices. Journal of Business 51(4), 621-651."
+  theory_doi: "10.1086/296025"
+
+method:                       # Malz Sect. 2.2: clamped cubic spline on the smile, Black-Scholes valuation, finite differences
+  spline: clamped             # first derivative zero at both end knots, flat extrapolation beyond them
+  delta_step: 0.025           # finite-difference step as a fraction of the forward (Malz p.13)
+  delta_grid: [0.005, 0.01, 0.025, 0.05, 0.10]   # for the application: smallest step with no negative density is reported too
+  grid_lo: 0.30               # density grid, as a fraction of the forward
+  grid_hi: 2.00
+  grid_n: 3401
+
+replication:                  # Table 1 (printed p.27)
+  tenor: 0.25                 # "3-month options"; the tenor implied by the footnote forwards is reported alongside
+  dates: ["07Aug2008", "04Apr2014"]
+  # 07Aug2008: S, r, q from the footnote. 04Apr2014 has no printed inputs: S = the X = 1.00 exercise price,
+  # r and q by least squares on the nine printed call values.
+  tol:
+    call_rel: 0.005           # call values within 0.5% (or 0.01 index points for calls under 2)
+    call_abs_small: 0.01
+    delta: 0.001
+    vega_ratio: 0.001
+    bounds: 0.001
+    pi: 0.005                 # spline-based cumulative probability
+
+application:
+  underlying: SPY
+  source: yfinance            # option chain snapshot and daily adjusted closes
+  target_days: [30, 60, 91, 182]   # expiries closest to these calendar-day tenors
+  min_bid: 0.01
+  max_rel_spread: 0.5         # (ask - bid) / mid
+  otm_only: true              # puts below the forward, calls above it
+  forward_from: put_call_parity    # regress C - P on K over strikes with both quotes: slope -DF, intercept DF * F
+  parity_band: 0.10           # strikes within 10% of spot used in the parity regression
+  holdout: every_other_strike # repricing test: fit on even-indexed strikes, price the odd ones
+  history_start: "1993-01-29"
+  tail_shock: -0.20           # Malz's tail-risk measure (p.15)
+  synthetic: {F: 100.0, sigma: 0.20, tau: 0.25, strikes: [60.0, 140.0, 2.5]}
+
+claims:
+  # replication of Table 1
+  #   call_values, deltas, vega_ratios, bounds, pi_values: every printed cell within the tolerances above, both dates
+  #   pi_in_bounds: my Pi(X) inside my own model-free bounds at every strike, both dates
+  # application to today's SPY chain, every expiry
+  density_mass_tol: 0.01      # density integrates to 1 within this
+  mean_forward_tol: 0.0025    # RND mean within 0.25% of the parity forward
+  bounds_share_min: 0.95      # Pi(X) inside the model-free bounds at this share of strikes
+  holdout_share_min: 0.90     # held-out mids repriced within the bid-ask spread
+  # rnd_left_skew: skewness of the RND below zero for every expiry
+  # tail_above_history: RN probability of a decline of 20% or more above its historical frequency, for the ~91-day expiry
+  # rn_vol_above_realized: RN volatility above trailing one-year realized volatility, every expiry
+  synthetic_max_err: 0.02     # flat-vol test: density error relative to the lognormal peak

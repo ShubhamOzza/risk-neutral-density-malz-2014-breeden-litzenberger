@@ -1,0 +1,269 @@
+{
+ "source": "Malz, A. M. (2014). A Simple and Reliable Way to Compute Option-Based Risk-Neutral Distributions. Federal Reserve Bank of New York Staff Reports no. 677. Page numbers are the report's printed page numbers.",
+ "table1": {
+  "where": "Table 1, printed p.27 (PDF p.30): data and diagnostics for the S&P 500 index, 3-month options",
+  "rows": {
+   "07Aug2008": [
+    {
+     "X": 0.8,
+     "SX": 1012.86,
+     "vol": 25.0589,
+     "call": 252.3658,
+     "delta": 0.9609,
+     "vega_ratio": 0.1872,
+     "lower": 0.0,
+     "upper": 0.1156,
+     "Pi": 0.044
+    },
+    {
+     "X": 0.9,
+     "SX": 1139.46,
+     "vol": 24.8552,
+     "call": 140.8629,
+     "delta": 0.8106,
+     "vega_ratio": 0.669,
+     "lower": 0.1156,
+     "upper": 0.2237,
+     "Pi": 0.1857
+    },
+    {
+     "X": 0.95,
+     "SX": 1202.77,
+     "vol": 22.9498,
+     "call": 91.9227,
+     "delta": 0.6843,
+     "vega_ratio": 0.8872,
+     "lower": 0.2237,
+     "upper": 0.3226,
+     "Pi": 0.2816
+    },
+    {
+     "X": 0.975,
+     "SX": 1234.42,
+     "vol": 21.9857,
+     "call": 70.5727,
+     "delta": 0.6034,
+     "vega_ratio": 0.9646,
+     "lower": 0.3226,
+     "upper": 0.405,
+     "Pi": 0.363
+    },
+    {
+     "X": 1.0,
+     "SX": 1266.07,
+     "vol": 21.0202,
+     "call": 51.8199,
+     "delta": 0.5121,
+     "vega_ratio": 1.0,
+     "lower": 0.405,
+     "upper": 0.4988,
+     "Pi": 0.4497
+    },
+    {
+     "X": 1.025,
+     "SX": 1297.72,
+     "vol": 20.0641,
+     "call": 36.0214,
+     "delta": 0.4138,
+     "vega_ratio": 0.9786,
+     "lower": 0.4988,
+     "upper": 0.5994,
+     "Pi": 0.5496
+    },
+    {
+     "X": 1.05,
+     "SX": 1329.37,
+     "vol": 19.1198,
+     "call": 23.3948,
+     "delta": 0.3142,
+     "vega_ratio": 0.8923,
+     "lower": 0.5994,
+     "upper": 0.7485,
+     "Pi": 0.6468
+    },
+    {
+     "X": 1.1,
+     "SX": 1392.68,
+     "vol": 17.3066,
+     "call": 7.5434,
+     "delta": 0.1401,
+     "vega_ratio": 0.5608,
+     "lower": 0.7485,
+     "upper": 0.946,
+     "Pi": 0.852
+    },
+    {
+     "X": 1.2,
+     "SX": 1519.28,
+     "vol": 17.3481,
+     "call": 0.7322,
+     "delta": 0.0188,
+     "vega_ratio": 0.1159,
+     "lower": 0.946,
+     "upper": 1.0,
+     "Pi": 0.9847
+    }
+   ],
+   "04Apr2014": [
+    {
+     "X": 0.8,
+     "SX": 1492.07,
+     "vol": 20.3093,
+     "call": 364.9525,
+     "delta": 0.9813,
+     "vega_ratio": 0.0889,
+     "lower": 0.0,
+     "upper": 0.0511,
+     "Pi": 0.0179
+    },
+    {
+     "X": 0.9,
+     "SX": 1678.58,
+     "vol": 17.9679,
+     "call": 187.9768,
+     "delta": 0.8735,
+     "vega_ratio": 0.5085,
+     "lower": 0.0511,
+     "upper": 0.1429,
+     "Pi": 0.0992
+    },
+    {
+     "X": 0.95,
+     "SX": 1771.84,
+     "vol": 15.5268,
+     "call": 108.052,
+     "delta": 0.7344,
+     "vega_ratio": 0.817,
+     "lower": 0.1429,
+     "upper": 0.2395,
+     "Pi": 0.1972
+    },
+    {
+     "X": 0.975,
+     "SX": 1818.46,
+     "vol": 14.0873,
+     "call": 72.5961,
+     "delta": 0.6247,
+     "vega_ratio": 0.9492,
+     "lower": 0.2395,
+     "upper": 0.3612,
+     "Pi": 0.2914
+    },
+    {
+     "X": 1.0,
+     "SX": 1865.09,
+     "vol": 12.7135,
+     "call": 42.8133,
+     "delta": 0.48,
+     "vega_ratio": 1.0,
+     "lower": 0.3612,
+     "upper": 0.5285,
+     "Pi": 0.4384
+    },
+    {
+     "X": 1.025,
+     "SX": 1911.72,
+     "vol": 11.4576,
+     "call": 20.831,
+     "delta": 0.3117,
+     "vega_ratio": 0.8892,
+     "lower": 0.5285,
+     "upper": 0.7199,
+     "Pi": 0.623
+    },
+    {
+     "X": 1.05,
+     "SX": 1958.34,
+     "vol": 10.3961,
+     "call": 7.7694,
+     "delta": 0.1565,
+     "vega_ratio": 0.6037,
+     "lower": 0.7199,
+     "upper": 0.9225,
+     "Pi": 0.8127
+    },
+    {
+     "X": 1.1,
+     "SX": 2051.6,
+     "vol": 9.4013,
+     "call": 0.5452,
+     "delta": 0.0175,
+     "vega_ratio": 0.1088,
+     "lower": 0.9225,
+     "upper": 0.9971,
+     "Pi": 0.9826
+    },
+    {
+     "X": 1.2,
+     "SX": 2238.11,
+     "vol": 9.4095,
+     "call": 0.0008,
+     "delta": 0.0,
+     "vega_ratio": 0.0004,
+     "lower": 0.9971,
+     "upper": 1.0,
+     "Pi": 1.0
+    }
+   ]
+  },
+  "inputs": {
+   "07Aug2008": {
+    "S": 1266.07,
+    "r": 0.01675,
+    "q": 0.024377,
+    "F": 1263.71,
+    "S_over_F_minus_1": 0.0019
+   },
+   "21Dec2012": {
+    "S": 1430.15,
+    "r": 0.00058,
+    "q": 0.022306,
+    "F": 1422.49,
+    "S_over_F_minus_1": 0.0054
+   }
+  },
+  "inputs_where": "Table 1 footnote: S_t, r_t, q_t, F_t, S_t/F_t - 1 (percent in the source). The footnote lists 21Dec2012 while the table's second block is 04Apr2014; no inputs are printed for 04Apr2014."
+ },
+ "smile_21Dec2012": {
+  "where": "printed p.13 (PDF p.16): Bloomberg 3-month SPX implied vols by moneyness, Dec. 21, 2012",
+  "moneyness": [
+   80.0,
+   90.0,
+   95.0,
+   97.5,
+   100.0,
+   102.5,
+   105.0,
+   110.0,
+   120.0
+  ],
+  "vol": [
+   23.95,
+   21.71,
+   18.81,
+   17.4,
+   16.09,
+   14.88,
+   13.84,
+   12.48,
+   12.34
+  ]
+ },
+ "delta_step": {
+  "value": 0.025,
+  "where": "printed p.13: Delta = 0.025 as a fraction of the current forward index level"
+ },
+ "tail_shock": {
+  "value": -0.2,
+  "where": "printed p.15: risk-neutral probability of a 20 percent 3-month decline as the tail-risk measure"
+ },
+ "delta_robustness": {
+  "corr_levels": 0.997,
+  "corr_diffs": 0.977,
+  "where": "printed p.15: Delta = 0.025 against 0.100 (time series, needs Bloomberg history; not replicated)"
+ },
+ "notes": [
+  "Table 1's second block is dated 04Apr2014 but the footnote's inputs and the p.13 smile are for 21Dec2012, and the 04Apr2014 vols differ from the p.13 smile, so the second block is a third date with no printed inputs.",
+  "Moneyness X is the ratio of the exercise price to the current cash price (p.13); the figures' axes are relative to the forward."
+ ]
+}
