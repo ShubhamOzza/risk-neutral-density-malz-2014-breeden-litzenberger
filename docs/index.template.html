@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What do option prices say the market expects? Risk-neutral density replication</title>
+<meta name="description" content="A replication of Malz (2014): risk-neutral distributions from the implied volatility smile, checked against his Table 1 and applied to the SPY option chain.">
+<!-- Generated from docs/index.template.html by tools/render.py. Every number comes from reports/results.json. -->
+<style>
+  :root { --ink: #191919; --ink2: #666666; --accent: #1d5fb0; --deep: #0f2f57; --card: #f3f6fa; --line: #dde3ea; --bg: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #e8ecf0; --ink2: #a8b2bd; --accent: #7fb2ee; --card: #18212b; --line: #2a3644; --bg: #0f151c; }
+    figure img { background: #fff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.6 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  h1, h2, h3 { font-family: Cambria, Georgia, serif; line-height: 1.2; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header.hero { background: #0f2f57; color: #fff; padding: 64px 0 48px; }
+  .hero h1 { font-size: clamp(32px, 5vw, 50px); margin: 0 0 12px; }
+  .hero p.lead { font-size: 20px; color: #e3ecf7; max-width: 780px; margin: 0 0 26px; }
+  .hero .meta { color: #a9c4e6; font-size: 15px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 24px; }
+  .btn { display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 15px; }
+  .btn.primary { background: #f47230; color: #191919; }
+  .btn.ghost { border: 1.5px solid #a9c4e6; color: #fff; }
+  nav.toc { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+  nav.toc .wrap { display: flex; gap: 22px; overflow-x: auto; padding: 12px 24px; font-size: 15px; white-space: nowrap; }
+  nav.toc a { text-decoration: none; color: var(--ink2); }
+  section { padding: 48px 0 8px; }
+  section h2 { font-size: 30px; margin: 0 0 8px; }
+  p.sub { color: var(--ink2); max-width: 800px; margin-top: 0; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin: 24px 0; }
+  .stat { background: var(--card); border-radius: 12px; padding: 20px; }
+  .stat .n { font-family: Cambria, Georgia, serif; font-size: 40px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .stat .l { font-weight: 700; }
+  .stat .s { color: var(--ink2); font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 15px; }
+  th { text-align: left; background: #0f2f57; color: #fff; padding: 9px 11px; font-weight: 600; }
+  td { padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .scroll { overflow-x: auto; }
+  figure { margin: 24px 0; }
+  figure img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  figcaption { color: var(--ink2); font-size: 14px; margin-top: 8px; }
+  .note { background: var(--card); border-left: 4px solid #f47230; border-radius: 8px; padding: 16px 20px; margin: 24px 0; }
+  code { font-size: 15px; }
+  footer { margin-top: 56px; padding: 28px 0 44px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>What do option prices say the market expects?</h1>
+    <p class="lead">A replication of Malz (2014), the New York Fed's recipe for turning an implied volatility smile into
+      the risk-neutral distribution of Breeden and Litzenberger (1978): his Table 1 rebuilt cell by cell, then the SPY
+      option chain at the close of {{results.snapshot.asof}} for expiries of {{results.prose.days_str}} days.</p>
+    <div class="btns">
+      <a class="btn primary" href="#results">See the results</a>
+      <a class="btn ghost" href="https://github.com/ShubhamOzza/risk-neutral-density-malz-2014-breeden-litzenberger">Code on GitHub</a>
+      <a class="btn ghost" href="https://github.com/ShubhamOzza/risk-neutral-density-malz-2014-breeden-litzenberger/blob/main/notebooks/Risk_Neutral_Density_Replication.ipynb">The notebook</a>
+      <a class="btn ghost" href="{{config.paper.url}}">The paper</a>
+    </div>
+    <div class="meta">Shubham Oza &middot; Independent project, paper replication &middot; option quotes from {{results.snapshot.asof}}</div>
+  </div>
+</header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#results">Results</a><a href="#table1">Table 1</a><a href="#spy">SPY densities</a>
+  <a href="#checks">Checks</a><a href="#tail">Against history</a><a href="#limits">Limits</a>
+</div></nav>
+
+<main class="wrap">
+
+<section id="results">
+  <h2>Results at a glance</h2>
+  <div class="stats">
+    <div class="stat"><div class="n">{{results.prose.rep14_call_max_rel:.3%}}</div><div class="l">largest call error, 2014 block of Table 1</div>
+      <div class="s">2008 block: {{results.prose.rep08_call_max_rel:.2%}} with the printed rates</div></div>
+    <div class="stat"><div class="n">{{results.prose.tail91:.1%}}</div><div class="l">3-month risk-neutral chance of a 20% fall</div>
+      <div class="s">SPY's historical frequency: {{results.prose.hist91:.2%}}</div></div>
+    <div class="stat"><div class="n">{{results.prose.s91.rn_vol:.1%}}</div><div class="l">3-month risk-neutral volatility</div>
+      <div class="s">realized over the past year: {{results.prose.rv:.1%}}</div></div>
+    <div class="stat"><div class="n">{{results.prose.reg_neg_182:.1%}} / {{results.prose.scr_neg_182:.1%}}</div><div class="l">negative mass, 182-day density</div>
+      <div class="s">every quote as a knot / stale quotes screened (post hoc)</div></div>
+  </div>
+  <p class="sub">{{results.prose.claims_held}} of {{results.prose.claims_total}} pre-registered claims hold, scored on the registered version.</p>
+  <div class="scroll">{{htmltable:claims}}</div>
+</section>
+
+<section id="table1">
+  <h2>Table 1, cell by cell</h2>
+  <p class="sub">The 2014 block comes back with rates fitted to its own calls. The 2008 block misses with the footnote's
+    rates and matches with a dividend yield {{results.prose.rep08_q_gap:.2%}} lower than the printed
+    {{targets.table1.inputs.07Aug2008.q:.4%}}, so the footnote and the table disagree.</p>
+  <figure><img src="figures/fig1_table1.png" alt="Malz's model-free bounds, his spline probabilities and mine at nine exercise prices for two dates"></figure>
+  <div class="scroll">{{htmltable:rep_errors}}</div>
+  <figure><img src="figures/fig2_malz_figure2.png" alt="The 21 December 2012 smile with its clamped spline, and the distribution and density it implies">
+    <figcaption>The 21 December 2012 smile from p.13 run through the recipe, as in Malz's Figure 2; the left-tail hump is
+      the one he discusses on p.14.</figcaption></figure>
+</section>
+
+<section id="spy">
+  <h2>SPY: what the chain prices</h2>
+  <p class="sub">The registered parity regression gave negative interest rates, because of stale quotes and American
+    puts, so both versions discount at T-bill yields as Malz does. Every density is skewed to the left.</p>
+  <figure><img src="figures/fig3_spy_smiles.png" alt="SPY implied volatility against strike over spot for four expiries, with screened-out quotes marked"></figure>
+  <figure><img src="figures/fig4_spy_densities.png" alt="Risk-neutral densities of the SPY price change for four expiries against a lognormal"></figure>
+  <div class="scroll">{{htmltable:application}}</div>
+</section>
+
+<section id="checks">
+  <h2>Checks on the density</h2>
+  <p class="sub">With every $1 strike as a knot, stale quotes and penny rounding bend the spline into negative
+    densities; screening them and spacing the knots {{config.post_hoc.knot_step}} apart in moneyness fixes most of it.
+    Held-out quotes then reprice inside the spread at least {{results.prose.scr_hold_min:.0%}} of the time (optimistic:
+    the screen was chosen by this number). A flat smile returns the lognormal within {{results.prose.syn_err:.2%}} of its peak.</p>
+  <figure><img src="figures/fig5_step_and_screen.png" alt="Density for five finite-difference steps, and the 182-day density before and after the screen"></figure>
+  <figure><img src="figures/fig7_holdout.png" alt="Pricing error of held-out quotes in units of half the bid-ask spread"></figure>
+  <div class="scroll">{{htmltable:spy_table1}}</div>
+  <figure><img src="figures/fig8_synthetic.png" alt="Density from a flat 20 percent smile against the lognormal"></figure>
+</section>
+
+<section id="tail">
+  <h2>Options against history</h2>
+  <p class="sub">At every expiry the options price a 20% fall above its historical frequency since
+    {{results.snapshot.history_first:.4}}, {{results.prose.tail_ratio_min:.1f}} to {{results.prose.tail_ratio_max:.1f}} times
+    as high. A risk-neutral probability includes the premium investors pay for crash insurance, so this gap is a price,
+    not a forecast.</p>
+  <figure><img src="figures/fig6_tail.png" alt="Risk-neutral probability of a 20 percent fall against its historical frequency for four expiries"></figure>
+  <div class="scroll">{{htmltable:tail}}</div>
+</section>
+
+<section id="limits">
+  <h2>Limits</h2>
+  <p class="sub">One end-of-day snapshot, so no time series like Malz's Figure 3; yfinance quotes can be stale; American
+    options treated as European out of the money; a post hoc screen chosen with its holdout in view; Breeden and
+    Litzenberger (1978) taken as Malz states it, since I could not get the original without JSTOR.</p>
+</section>
+
+</main>
+
+<footer><div class="wrap">Shubham Oza &middot; <a href="https://shubhamozza.github.io/shubhamoza.github.io/">Portfolio</a> &middot;
+  Every number on this page is generated from reports/results.json.</div></footer>
+</body>
+</html>

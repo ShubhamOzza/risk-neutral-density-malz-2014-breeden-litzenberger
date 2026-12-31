@@ -54,19 +54,31 @@ def otm_smile(c: pd.DataFrame, p: pd.DataFrame, F: float, DF: float, tau: float)
     return s
 
 
-def screen(s: pd.DataFrame, window: int, z: float, floor: float, deg: int = 2) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Post hoc: fit a polynomial of degree `deg` to the implied vols of the `window` nearest quotes on each side (the
-    quote itself left out) and drop the quote if it sits more than z robust standard deviations (plus a floor) off
-    that fit. Returns (kept, dropped)."""
-    x, iv = s["strike"].to_numpy(float), s["iv"].to_numpy(float)
+def _local_residuals(x: np.ndarray, iv: np.ndarray, window: int, deg: int) -> np.ndarray:
     n = len(x)
     res = np.empty(n)
     for i in range(n):
         lo, hi = max(0, i - window), min(n, i + window + 1)
         idx = [j for j in range(lo, hi) if j != i]
-        b = np.polyfit(x[idx] - x[i], iv[idx], deg)
-        res[i] = iv[i] - b[-1]
-    keep = np.abs(res) <= z * 1.4826 * np.median(np.abs(res)) + floor
+        res[i] = iv[i] - np.polyfit(x[idx] - x[i], iv[idx], deg)[-1]
+    return res
+
+
+def screen(s: pd.DataFrame, window: int, z: float, floor: float, deg: int = 2) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Post hoc: fit a polynomial of degree `deg` to the implied vols of the `window` nearest quotes on each side (the
+    quote itself left out). If the worst quote sits more than z robust standard deviations (plus a floor) off its fit,
+    drop it and refit; repeat until none does. Dropping one quote at a time keeps a stale quote from dragging its
+    neighbours out with it. Returns (kept, dropped)."""
+    x, iv = s["strike"].to_numpy(float), s["iv"].to_numpy(float)
+    keep = np.ones(len(x), bool)
+    while keep.sum() > 2 * window + 2:
+        k = np.flatnonzero(keep)
+        res = _local_residuals(x[k], iv[k], window, deg)
+        bar = z * 1.4826 * np.median(np.abs(res)) + floor
+        worst = int(np.argmax(np.abs(res)))
+        if abs(res[worst]) <= bar:
+            break
+        keep[k[worst]] = False
     return s[keep].reset_index(drop=True), s[~keep].reset_index(drop=True)
 
 
@@ -154,6 +166,11 @@ def one_expiry(q: pd.DataFrame, expiry: str, asof: str, spot: float, cfg: dict, 
     shock_K = spot * (1 + a["tail_shock"])
     tail = float(malz.cdf(call_fn, np.array([shock_K]), mcfg["delta_step"] * F, d["r"], tau)[0])
     atm_iv = float(malz.clamped_smile(knots["strike"] / spot, knots["iv"])(F / spot))
+    # Malz's Figure 3 lower panel: the first percentile of the price return (99% VaR of a long position)
+    cdf_run = np.maximum.accumulate(d["cdf"])
+    var99 = float(1 - np.interp(0.01, cdf_run, d["K"]) / spot)
+    mode_K = float(d["K"][int(np.argmax(d["pdf"]))])
+    iv75 = float(malz.clamped_smile(knots["strike"] / spot, knots["iv"])(0.75))
     return {"expiry": expiry, "days": int(round(tau * 365)), "tau": tau, "spot": spot, "F": F, "DF": DF,
             "r": d["r"], "q": d["r"] - np.log(F / spot) / tau, "parity": par, "parity_forward": pf, "n_quotes": int(len(s)),
             "x_min": float(s["strike"].min() / spot), "x_max": float(s["strike"].max() / spot),
@@ -165,7 +182,7 @@ def one_expiry(q: pd.DataFrame, expiry: str, asof: str, spot: float, cfg: dict, 
             "bounds_share": float(inb.mean()), "bounds_crossed": int(crossed.sum()), "bounds_n": int(len(inb)),
             "bounds_share_uncrossed": float(inb[~crossed].mean()) if (~crossed).any() else float("nan"),
             "holdout": holdout(s, spot, F, DF, tau, None if not screened else knots), "scan": scan, "n_knots": int(len(knots)),
-            "smallest_nonneg_step": min(nonneg) if nonneg else None, "tail_prob": tail,
+            "smallest_nonneg_step": min(nonneg) if nonneg else None, "tail_prob": tail, "var99": var99, "mode_over_F": mode_K / F - 1, "iv_at_075": iv75,
             "smile": s[["strike", "iv", "call", "bid", "ask", "mid", "call_mid"]], "dropped": dropped,
             "knots": knots[["strike", "iv", "call", "bid", "ask", "mid", "call_mid"]], "density": d,
             "call_fn": call_fn}
@@ -193,8 +210,10 @@ def historical_tail(px: pd.DataFrame, days: int, shock: float) -> dict:
     fwd.index = c.index
     ok = c.index + pd.Timedelta(days=days) <= c.index[-1]
     ret = fwd[ok].to_numpy() / c[ok].to_numpy() - 1
-    return {"freq": float((ret <= shock).mean()), "n": int(ok.sum()), "start": str(c.index[0].date()),
-            "end": str(c.index[ok][-1].date())}
+    hit = ret <= shock
+    years = sorted({int(y) for y in c.index[ok][hit].year})
+    return {"freq": float(hit.mean()), "n": int(ok.sum()), "start": str(c.index[0].date()),
+            "end": str(c.index[ok][-1].date()), "years": years, "years_str": ", ".join(map(str, years))}
 
 
 def realized_vol(px: pd.DataFrame, n: int = 252) -> float:

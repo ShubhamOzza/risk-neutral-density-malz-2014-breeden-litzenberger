@@ -38,7 +38,7 @@ def summarise_expiry(r: dict) -> dict:
     keep = ["expiry", "days", "tau", "F", "DF", "r", "q", "n_quotes", "n_dropped", "n_knots", "x_min", "x_max", "delta_lo",
             "delta_hi", "atm_iv", "mass", "mean", "mean_err", "rn_vol", "skew", "exkurt", "min_pdf", "min_pdf_rel_peak",
             "neg_mass", "bounds_share", "bounds_crossed", "bounds_n", "bounds_share_uncrossed", "smallest_nonneg_step",
-            "tail_prob", "parity", "parity_forward"]
+            "tail_prob", "var99", "mode_over_F", "iv_at_075", "parity", "parity_forward"]
     out = {k: r[k] for k in keep}
     out["holdout_n"], out["holdout_share"] = r["holdout"]["n"], r["holdout"]["share_inside"]
     out["scan"] = {str(k): v for k, v in r["scan"].items()}
@@ -142,6 +142,7 @@ def tables(rep, app, spy_t1, hist, rv, cl, cfg, tg) -> dict:
                                  "Inside": "yes" if r.in_bounds else "no"} for r in spy_t1.itertuples()]}
     rows = [{"Expiry": e, "Days": str(v["days"]), "Risk-neutral": f"{v['tail_prob']:.2%}",
              "Historical": f"{hist[e]['freq']:.2%}", "Ratio": f"{v['tail_prob'] / hist[e]['freq']:.1f}",
+             "1st percentile return": f"{-v['var99']:.1%}",
              "RN vol": f"{v['rn_vol']:.1%}", "Realized vol (1y)": f"{rv:.1%}"} for e, v in app["screened"].items()]
     t["tail"] = {"columns": list(rows[0]), "rows": rows}
     c = cfg["claims"]
@@ -191,6 +192,11 @@ def main() -> None:
     spy_t1 = apply.spy_table1(full["screened"][e91], X, cfg["method"]["delta_step"])
     spy_t1["x_actual"] = spy_t1["strike"] / spot
 
+    # does the tenor implied by the footnote forward close the 2008 call gap? (it does not)
+    t1 = tg["table1"]
+    alt = replicate.one_date(t1["rows"]["07Aug2008"], t1["inputs"]["07Aug2008"], rep["07Aug2008"]["implied_tau"],
+                             cfg["method"]["delta_step"])
+    rep08_tau_err = replicate.compare(alt, cfg["replication"]["tol"])["call"]["max_rel"]
     cl = claims(rep, app, hist, rv, syn, cfg)
     ph = {
         "rep_2008_fitted_all_ok": all(rep["07Aug2008_fitted"]["errors"][c]["all_ok"] for c in COLS),
@@ -238,7 +244,18 @@ def main() -> None:
             "skew_min": min(v["skew"] for v in scr.values()), "skew_max": max(v["skew"] for v in scr.values()),
             "rn_vol_min": min(v["rn_vol"] for v in scr.values()), "rn_vol_max": max(v["rn_vol"] for v in scr.values()),
             "atm_min": min(v["atm_iv"] for v in scr.values()), "atm_max": max(v["atm_iv"] for v in scr.values()),
-            "tail91": scr[e91]["tail_prob"], "hist91": hist[e91]["freq"], "tail91_ratio": scr[e91]["tail_prob"] / hist[e91]["freq"],
+            "days_str": ", ".join(str(scr[e]["days"]) for e in exps[:-1]) + " and " + str(scr[exps[-1]]["days"]),
+            "mode_above_F_all": all(v["mode_over_F"] > 0 for v in scr.values()),
+            "mode_over_F_min": min(v["mode_over_F"] for v in scr.values()),
+            "mode_over_F_max": max(v["mode_over_F"] for v in scr.values()),
+            "rep08_tau_call_err": rep08_tau_err,
+            "s30": {k: v for k, v in scr[exps[0]].items() if k != "scan"},
+            "s91": {k: v for k, v in scr[e91].items() if k != "scan"},
+            "r91": {k: v for k, v in reg[e91].items() if k != "scan"},
+            "s182": {k: v for k, v in scr[exps[-1]].items() if k != "scan"},
+            "r182": {k: v for k, v in reg[exps[-1]].items() if k != "scan"},
+            "h91": hist[e91], "h182": hist[exps[-1]],
+            "var99_91": scr[e91]["var99"], "tail91": scr[e91]["tail_prob"], "hist91": hist[e91]["freq"], "tail91_ratio": scr[e91]["tail_prob"] / hist[e91]["freq"],
             "tail_ratio_min": min(scr[e]["tail_prob"] / hist[e]["freq"] for e in exps),
             "tail_ratio_max": max(scr[e]["tail_prob"] / hist[e]["freq"] for e in exps),
             "nonneg_steps": sorted({str(v["smallest_nonneg_step"]) for v in scr.values()}),
@@ -255,13 +272,25 @@ def main() -> None:
             "rep08_F_fit": rep08f["F"],
         },
     }
+    # a coarse copy of the 3-month density and its lognormal, for the portfolio card's thumbnail
+    d = full["screened"][e91]["density"]
+    ret = d["K"] / spot - 1
+    sel = (ret >= -0.40) & (ret <= 0.25)
+    idx = np.flatnonzero(sel)[::12]
+    r91 = full["screened"][e91]
+    sd = r91["atm_iv"] * np.sqrt(r91["tau"])
+    from scipy.stats import norm
+    ln = norm.pdf(np.log(d["K"][idx] / r91["F"]), -0.5 * sd ** 2, sd) / d["K"][idx]
+    results["thumb"] = {"ret": ret[idx].round(4).tolist(), "pdf": (d["pdf"][idx] * spot / 100).round(5).tolist(),
+                        "lognormal": (ln * spot / 100).round(5).tolist()}
     results["tables"] = tables(rep, app, spy_t1, hist, rv, cl, cfg, tg)
     results["tables"]["screen_sweep"] = {"columns": list(sweep[0]), "rows": sweep}
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "results.json").write_text(json.dumps(results, indent=1, default=_r), encoding="utf-8")
     # the quotes behind every SPY number, so a fresh clone reruns without downloading the chain again
-    q.to_csv(REPORTS / "spy_chain_snapshot.csv.gz", index=False)
-    pd.Series(meta).to_json(REPORTS / "spy_chain_snapshot.json")
+    if not (REPORTS / "spy_chain_snapshot.csv.gz").exists():   # written once: gzip stamps the time, so rewriting churns git
+        q.to_csv(REPORTS / "spy_chain_snapshot.csv.gz", index=False)
+        pd.Series(meta).to_json(REPORTS / "spy_chain_snapshot.json")
     from . import figures
     figures.make_all(results, rep, full, syn, hist, cfg, tg)
     print(json.dumps(cl, indent=1))

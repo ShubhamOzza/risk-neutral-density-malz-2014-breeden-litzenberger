@@ -50,3 +50,20 @@ Both versions are reported. Even after the fixes the density at step 0.025 F kee
 expiry, mostly just inside the lowest strike, where the clamped spline bends from a steep skew to flat. Only the
 largest step in the grid, 0.10 F, gives a density with no negative values, which is the trade-off Malz describes
 on pp.11 and 14.
+
+## 3. Notebook, README, model card, project page, tests and card
+
+Wrote the notebook (tools/make_notebook.py, executed with nbconvert), README, MODEL_CARD and docs/index.html from
+templates, the portfolio card, and eleven tests: Black against Black-Scholes, implied vol round trips, the clamp,
+finite differences on a lognormal, the bounds bracketing a known distribution, parity on clean synthetic quotes, the
+quote screen, the 2014 block of Table 1, stored results, and the two sync checks.
+
+The screen test caught a bug in my own screen. With every quote judged against a fit that still included its
+neighbours, one stale quote pulled the fits next to it off line and took good quotes out with it (up to 22 per
+expiry). The screen now drops only the worst quote, refits and repeats. It removes 2 to 6 quotes per expiry instead
+and keeps the same chosen setting; the sweep table was rerun with the new rule.
+
+Checking the notebook's sentences against the data changed several of them: the strike spacing is "as little as $1"
+rather than "$1 near the money and $5 further out", the claim that the implied dividend yield was close to SPY's
+actual yield was removed (it also absorbs any gap between T-bill and option financing rates), and the years of the
+historical 20% falls are now read from the data instead of typed.
