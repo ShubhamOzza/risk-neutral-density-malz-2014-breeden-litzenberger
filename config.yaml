@@ -40,6 +40,26 @@ application:
   tail_shock: -0.20           # Malz's tail-risk measure (p.15)
   synthetic: {F: 100.0, sigma: 0.20, tau: 0.25, strikes: [60.0, 140.0, 2.5]}
 
+post_hoc:                     # added after the first run (see HISTORY.md entry 2); not part of the pre-registration
+  # The registered OLS of C - P on K returned discount factors above 1 (negative rates): yfinance carries stale
+  # quotes on some deep in-the-money calls, and in-the-money SPY puts are American and carry an early-exercise
+  # premium. Malz finances at 3-month T-bill yields (p.13), so the discount factor comes from T-bills instead and the
+  # forward is the median of K + (C - P) / DF over the same parity band, which ignores the stale outliers.
+  rates: fred_tbill
+  rate_series: {DTB4WK: 28, DTB3: 91, DTB6: 182}   # FRED series id: maturity in days, interpolated linearly in days
+  forward: median_parity
+  # The spline passes through every knot, so a few stale out-of-the-money quotes (a 182-day put at 674 priced 5 above
+  # its neighbours) bend it into negative densities. Screen: drop a quote whose implied vol is more than z robust
+  # standard deviations (plus floor) from the median of the window of quotes around it. Both versions are reported.
+  iv_screen: {window: 5, z: 4.0, floor: 0.001, deg: 2}   # quadratic through the 5 quotes on each side, the quote
+  # itself left out. Chosen from the sweep below by looking at the holdout, so the post hoc holdout is optimistic.
+  screen_sweep: {deg: [1, 2], floor: [0.001, 0.002, 0.005]}
+  # A spline through every $1 strike turns penny rounding into wiggles in the density. Malz's inputs are vendor
+  # smiles a few moneyness points apart, so the post hoc version uses one knot per knot_step of strike / spot and
+  # prices every other screened quote as the holdout.
+  knot_step: 0.025
+  table1_expiry_days: 91      # SPY version of Malz's Table 1 at his nine moneyness levels, for the ~3-month expiry
+
 claims:
   # replication of Table 1
   #   call_values, deltas, vega_ratios, bounds, pi_values: every printed cell within the tolerances above, both dates
